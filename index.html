@@ -1,0 +1,85 @@
+﻿<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>لوحة تحكم شركة النبراس - IoT</title>
+  <style>
+    body { font-family: system-ui, sans-serif; background: #0f172a; color: #f8fafc; margin: 0; padding: 24px; }
+    .card { max-width: 680px; margin: auto; background: #1e293b; border-radius: 14px; padding: 24px; box-shadow: 0 10px 30px rgba(0,0,0,.35); }
+    h1 { margin-top: 0; font-size: 22px; }
+    .grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 14px; margin: 18px 0; }
+    .box { background: #0f172a; padding: 14px; border-radius: 10px; border: 1px solid #334155; }
+    .label { color: #94a3b8; font-size: 13px; }
+    .val { font-size: 22px; font-weight: 700; margin-top: 6px; }
+    .controls { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px; }
+    button { border: 0; padding: 11px 16px; border-radius: 8px; font-weight: 700; cursor: pointer; }
+    .auto { background: #16a34a; color: #fff; }
+    .zayed { background: #2563eb; color: #fff; }
+    .stop { background: #dc2626; color: #fff; }
+    .status { margin-top: 14px; font-size: 13px; color: #cbd5e1; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>نظام إدارة خطوط الكهرباء — شركة النبراس</h1>
+    <div class="grid">
+      <div class="box"><div class="label">قدرة الطاقة الشمسية</div><div class="val" id="solarW">-- W</div></div>
+      <div class="box"><div class="label">حمل الشركة</div><div class="val" id="loadW">-- W</div></div>
+      <div class="box"><div class="label">حالة مولد أبو زايد</div><div class="val" id="zayed">--</div></div>
+      <div class="box"><div class="label">المصدر النشط</div><div class="val" id="active">--</div></div>
+      <div class="box"><div class="label">وضع التحكم الحالي</div><div class="val" id="mode">--</div></div>
+      <div class="box"><div class="label">عدد مرات التحويل</div><div class="val" id="switchCount">0</div></div>
+    </div>
+
+
+    <div class="controls">
+      <button class="auto" onclick="setMode('AUTO')">تلقائي (Solar → Zayed)</button>
+      <button class="zayed" onclick="setMode('FORCE_ZAYED')">إجبار على أبو زايد</button>
+      <button class="stop" onclick="setMode('FORCE_STOP')">إيقاف طارئ (Shutdown)</button>
+    </div>
+
+
+    <div class="status" id="status">جاري الاتصال بـ Firebase...</div>
+  </div>
+
+
+  <script>
+    const DATABASE_URL = "https://al-nebras-iot-default-rtdb.asia-southeast1.firebasedatabase.app";
+
+
+    async function setMode(mode) {
+      document.getElementById("status").textContent = "إرسال الأمر: " + mode + "...";
+      await fetch(`${DATABASE_URL}/control.json`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ mode })
+      });
+      document.getElementById("status").textContent = "تم تحديث وضع التحكم إلى: " + mode;
+      pollTelemetry();
+    }
+
+
+    async function pollTelemetry() {
+      try {
+        const res = await fetch(`${DATABASE_URL}/telemetry.json`);
+        const data = await res.json();
+        if (!data) return;
+        document.getElementById("solarW").textContent = (data.solarW ?? 0) + " W";
+        document.getElementById("loadW").textContent = (data.loadW ?? 0) + " W";
+        document.getElementById("zayed").textContent = data.zayedAvailable ? "متوفر" : "غير متوفر";
+        document.getElementById("active").textContent = data.activeSource ?? "--";
+        document.getElementById("mode").textContent = data.mode ?? "AUTO";
+        document.getElementById("switchCount").textContent = data.switchCount ?? 0;
+        document.getElementById("status").textContent = "آخر تحديث (Uptime): " + (data.uptimeSec ?? 0) + " ثانية";
+      } catch (e) {
+        document.getElementById("status").textContent = "تعذر قراءة البيانات من Firebase";
+      }
+    }
+
+
+    pollTelemetry();
+    setInterval(pollTelemetry, 2000);
+  </script>
+</body>
+</html>
